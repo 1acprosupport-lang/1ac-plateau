@@ -286,10 +286,10 @@ const gate=()=>{if($('#gate'))return;const d=document.createElement('div');d.id=
 d.innerHTML=`<div><h1>1AC Plateau</h1><p class="m">Connecte-toi pour retrouver tes préparations et renvoyer tes rapports sur le PC.</p><input id="u" placeholder="Identifiant ou e-mail" autocapitalize="off" autocomplete="username"><input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password"><p id="gm" role="alert"></p><button class="y xl" data-a="in">Se connecter</button><button class="xl" data-a="skip">Continuer sans compte</button></div>`;document.body.prepend(d)};
 const ungate=()=>$('#gate')?.remove();
 const LT='ABCDEFGHIJKLMNOPQRSTUVWXYZ',SAFE=.8;
-const B=()=>{st.bt??={n:1,warn:10,stock:[],cams:{}};st.bt.n=Math.max(st.bt.n,...st.log.map(x=>LT.indexOf(x.cam||'A')+1),W('workflow').flatMap(w=>w.workflows||[]).length);return st.bt};
+const B=()=>{st.bt??={n:1,warn:10,stock:[],cams:{}};const b=st.bt;b.keys??=[...LT.slice(0,Math.max(b.n,...st.log.map(x=>LT.indexOf(x.cam||'A')+1),W('workflow').flatMap(w=>w.workflows||[]).length))];return b};
 const setupW=()=>{const c=cam();if(!c)return'';const p=W('power')[0]||{};return Math.round([c[5],p.mon,p.tx,p.mot,p.usb].reduce((a,x)=>a+(+x||0),0))};
-const BC=l=>B().cams[l]??={w:null,t:Date.now(),off:false,sl:[{}]};
-const watts=c=>+(c.w??setupW())||0,live=c=>c.sl.filter(s=>s.wh);
+const BC=l=>B().cams[l]??={w:null,base:'',t:Date.now(),off:false,sl:[{}]};
+const watts=c=>+(c.w??c.base)||0,live=c=>c.sl.filter(s=>s.wh);
 const rest=(c,s)=>Math.max(0,s.left-(c.off?0:watts(c)/live(c).length*(Date.now()-c.t)/36e5));
 const settle=c=>{live(c).map(s=>[s,rest(c,s)]).forEach(([s,v])=>s.left=v);c.t=Date.now()};
 const mins=c=>live(c).length&&watts(c)?Math.round(live(c).reduce((a,s)=>a+rest(c,s),0)/watts(c)*60):null;
@@ -300,25 +300,36 @@ let ac,sw;navigator.serviceWorker?.register('sw.js').then(r=>sw=r).catch(()=>{})
 const arm=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback';ac??=new AudioContext();ac.resume();if(window.Notification?.permission==='default')Notification.requestPermission()}catch(e){}};
 const beep=()=>{navigator.vibrate?.([400,150,400,150,400]);if(!ac)return;for(const d of[0,.3,.6]){const o=ac.createOscillator();o.frequency.value=940;o.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.18)}};
 const notify=t=>{if(window.Notification?.permission!=='granted')return;const o={body:'Prépare une batterie chargée.',requireInteraction:true,tag:t};try{sw?sw.showNotification(t,o):new Notification(t,o)}catch(e){}};
-function watch(){if(!P||!st.bt||$('#warn'))return;for(const[l,c]of Object.entries(st.bt.cams))for(const[i,s]of c.sl.entries()){if(!s.wh||c.off||!watts(c))continue;const m=mins(c);
-if(m>st.bt.warn||Date.now()<(s.snooze||0))continue;const t='BATTERIE FAIBLE, CAMÉRA '+l;beep();notify(t);const d=document.createElement('div');d.id='warn';d.setAttribute('role','alertdialog');
-d.innerHTML=`<div><small>WARNING</small><h1>${t}</h1><p>${m} min restantes</p>${live(c).map(x=>`<button data-a="bchg" data-v="${l}|${c.sl.indexOf(x)}">Changer la batterie ${c.sl.indexOf(x)+1} (${x.wh} Wh)</button>`).join('')}<button data-a="bsnooze" data-v="${l}">Rappeler dans 2 min</button></div>`;document.body.append(d);return}}
+const poles=()=>W('village')[0]?.poles||[];
+const unit=(k,label,base,max,extra)=>{const c=BC(k);if(c.base!==base){settle(c);c.base=base;if(k[0]==='v')c.w=null}return{k,label,c,max,...extra}};
+const groups=()=>{const b=B();return[...b.keys.map(k=>{const cam=k.length===1;return{id:k,name:cam?k:b.cams[k]?.name||'Poste',units:[unit(k,cam?'Caméra '+k:b.cams[k]?.name||'Poste',cam?setupW():'',2)]}}),
+...poles().map(p=>({id:'v-'+p.id,name:p.name,village:true,mains:p.alims.filter(a=>a.src!=='batt'),units:p.alims.filter(a=>a.src==='batt').map(a=>unit('v-'+p.id+'-'+a.id,p.name+' · '+a.n,poleW(p,a.id),2,{wh:a.wh}))}))]};
+const poleW=(p,id)=>Math.round(p.items.filter(x=>x.a===id).reduce((t,x)=>t+(+x.w||0)*(+x.q||0),0));
+function watch(){if(!P||!st.bt||$('#warn'))return;for(const g of groups())for(const u of g.units){const c=u.c;for(const s of c.sl){if(!s.wh||c.off||!watts(c))continue;const m=mins(c);
+if(m>st.bt.warn||Date.now()<(s.snooze||0))continue;const t='BATTERIE FAIBLE, '+u.label.toUpperCase();beep();notify(t);const d=document.createElement('div');d.id='warn';d.setAttribute('role','alertdialog');
+d.innerHTML=`<div><small>WARNING</small><h1>${E(t)}</h1><p>${m} min restantes</p>${live(c).map(x=>`<button data-a="bchg" data-v="${u.k}|${c.sl.indexOf(x)}">Changer la batterie ${c.sl.indexOf(x)+1} (${x.wh} Wh)</button>`).join('')}<button data-a="bsnooze" data-v="${u.k}">Rappeler dans 2 min</button></div>`;document.body.append(d);return}}}
 setInterval(watch,5000);document.addEventListener('visibilitychange',watch);
-V.conso=()=>{const b=B(),ls=[...LT.slice(0,b.n)],low=m=>m!=null&&m<=b.warn;
-const cur=ls.includes(F.bc)?F.bc:'A';return`<div class="tabs">${ls.map(l=>{const m=mins(BC(l));return`<button class="${l===cur?'on':''} ${low(m)?'bad':''}" data-a="btab" data-v="${l}"><b>${l}</b>${m==null?'—':m+'′'}</button>`}).join('')}${b.n<26?'<button data-a="bcam" aria-label="Ajouter une caméra"><b>+</b></button>':''}</div>`+[cur].map(l=>{const c=BC(l),m=mins(c);
-return box('refresh_cw',`Caméra ${l}${m==null?'':' · '+m+' min'}${c.off?' · éteinte':''}`,`<div class="row"><label class="m">Consommation du setup (W)<input type="number" inputmode="decimal" data-c="bw" data-k="${l}" value="${c.w??setupW()}" placeholder="à saisir"></label><button class="${c.off?'on':''}" style="flex:0 0 auto" data-a="boff" data-v="${l}">${c.off?'Rallumer':'Éteindre'}</button></div>`
-+c.sl.map((s,i)=>s.wh?`<div class="hero"><b>Batterie ${i+1} · ${s.wh} Wh</b><div class="bar"><i style="width:${rest(c,s)/(s.wh*SAFE)*100}%;${low(m)?'background:var(--rd)':''}"></i></div></div><div class="row"><button class="xl" data-a="bchg" data-v="${l}|${i}">Changer</button></div>`
-:`<div class="row"><select id="bs_${l}_${i}" data-c="bsel" data-k="${l}" aria-label="Capacité">${options().replace(`value="${E(c.def||b.last||'')}"`,m=>m+' selected')}</select></div><div class="row"><button class="y xl" data-a="bgo" data-v="${l}|${i}">${s.wait?'En attente : lancer la neuve':'Lancer la batterie '+(i+1)}</button></div>`).join('')
-+`<div class="row"><button data-a="bslot" data-v="${l}">${c.sl.length<2?'+ 2e batterie':'Retirer la 2e'}</button></div>`)}).join('')
-+(b.n>1&&cur===ls.at(-1)&&!live(BC(cur)).length?`<div class="row"><button data-a="bdel">Retirer la caméra ${cur}</button></div>`:'')
+const card=(u,b)=>{const{k,c}=u,m=mins(c),low=m!=null&&m<=b.warn;const sel=c.def||(u.wh?'':b.last);
+let o=options();o=sel?o.replace(`value="${E(sel)}"`,x=>x+' selected'):u.wh?o.replace(`value="${u.wh}|`,x=>'selected '+x):o;
+return box('refresh_cw',`${E(u.label)}${m==null?'':' · '+m+' min'}${c.off?' · éteint':''}`,`<div class="row"><label class="m">Consommation (W)<input type="number" inputmode="decimal" data-c="bw" data-k="${k}" value="${c.w??c.base}" placeholder="à saisir"></label><button class="${c.off?'on':''}" style="flex:0 0 auto" data-a="boff" data-v="${k}">${c.off?'Rallumer':'Éteindre'}</button></div>`
++c.sl.map((s,i)=>s.wh?`<div class="hero"><b>Batterie ${i+1} · ${s.wh} Wh</b><div class="bar"><i style="width:${rest(c,s)/(s.wh*SAFE)*100}%;${low?'background:var(--rd)':''}"></i></div></div><div class="row"><button class="xl" data-a="bchg" data-v="${k}|${i}">Changer</button></div>`
+:`<div class="row"><select id="bs_${k}_${i}" data-c="bsel" data-k="${k}" aria-label="Capacité">${o}</select></div><div class="row"><button class="y xl" data-a="bgo" data-v="${k}|${i}">${s.wait?'En attente : lancer la neuve':'Lancer la batterie '+(i+1)}</button></div>`).join('')
++`<div class="row"><button data-a="bslot" data-v="${k}">${c.sl.length<u.max?'+ 2e batterie':'Retirer la 2e'}</button></div>`)};
+V.conso=()=>{const b=B(),G=groups(),g=G.find(x=>x.id===F.bc)||G[0];
+const tabs=`<div class="tabs">${G.map(x=>{const ms=x.units.map(u=>mins(u.c)).filter(v=>v!=null),m=ms.length?Math.min(...ms):null;return`<button class="${x===g?'on':''} ${m!=null&&m<=b.warn?'bad':''}" data-a="btab" data-v="${x.id}"><b>${E(x.name)}</b>${m==null?'—':m+'′'}</button>`}).join('')}<button data-a="badd" aria-label="Ajouter"><b>+</b></button></div>`;
+const add=F.add2?box('package','Ajouter',`<div class="row"><button class="y xl" data-a="bcam">Une caméra</button></div><div class="row"><input id="bn" placeholder="Autre : moniteur, HF, combo…"><button style="flex:0 0 auto" data-a="bother">Ajouter</button></div>`):'';
+return tabs+add+(g?g.units.map(u=>card(u,b)).join('')+(g.village?g.mains.map(a=>`<div class="w"><div class="wb c"><span>${E(a.n)}</span><b>Secteur · ${poleW(poles().find(p=>'v-'+p.id===g.id),a.id)} W</b></div></div>`).join('')+'<p class="m">Poste préparé sur le PC (widget Vidéo village).</p>':`<div class="row"><button data-a="bdel" data-v="${g.id}">Supprimer « ${E(g.units[0].label)} »</button></div>`):'<p>Aucun poste. Touche + pour en ajouter un.</p>')
 +box('package','Stock et alerte',stock().map(x=>`<div class="c"><span>${E(x.n)}</span><b>×${x.q}</b></div>`).join('')+`<div class="row"><input id="sw" type="number" placeholder="Wh"><input id="sq" type="number" placeholder="Quantité"><button data-a="bstock">Ajouter</button></div><div class="row"><label class="m">Alerte à (minutes restantes)<input type="number" data-c="bwarn" value="${b.warn}"></label></div>`)
-+'<p class="m">Autonomie calculée sur 80 % de la capacité. Deux batteries se partagent la consommation. L’alerte fonctionne tant que l’appli reste ouverte, écran allumé.</p>'};
++'<p class="m">Autonomie calculée sur 80 % de la capacité. L’alerte fonctionne tant que l’appli reste ouverte, écran allumé.</p>'};
 const BA={bgo:v=>{const[l,i]=v.split('|'),c=BC(l),[wh]=$('#bs_'+l+'_'+i).value.split('|');c.def=B().last=$('#bs_'+l+'_'+i).value;arm();settle(c);c.sl[i]={wh:+wh,left:wh*SAFE};save()},
-bchg:v=>{const[l,i]=v.split('|'),c=BC(l);settle(c);c.sl[i]={wait:true};save();$('#warn')?.remove();tab='conso';F.bc=l},
+bchg:v=>{const[l,i]=v.split('|'),c=BC(l);settle(c);c.sl[i]={wait:true};save();$('#warn')?.remove();tab='conso';F.bc=l[0]==='v'?l.slice(0,l.lastIndexOf('-')):l},
 bsnooze:l=>{BC(l).sl.forEach(s=>s.snooze=Date.now()+12e4);save();$('#warn')?.remove()},
 boff:l=>{const c=BC(l);settle(c);c.off=!c.off;save()},
 bslot:l=>{const c=BC(l);settle(c);c.sl.length<2?c.sl.push({}):c.sl.pop();save()},
-bcam:()=>{const b=B();F.bc=LT[b.n];b.n++;save()},btab:l=>F.bc=l,bdel:()=>{const b=B();delete b.cams[LT[b.n-1]];b.n--;F.bc=LT[b.n-1];save()},
+badd:()=>F.add2=!F.add2,btab:l=>{F.bc=l;F.add2=false},
+bcam:()=>{const b=B(),k=[...LT].find(x=>!b.keys.includes(x));if(!k)return;b.keys.push(k);F.bc=k;F.add2=false;save()},
+bother:()=>{const n=$('#bn').value.trim();if(!n)return;const k='x'+Date.now(),b=B();BC(k).name=n;b.keys.push(k);F.bc=k;F.add2=false;save()},
+bdel:k=>{if(!confirm('Supprimer ce poste et ses batteries en cours ?'))return;const b=B();b.keys=b.keys.filter(x=>x!==k);delete b.cams[k];save()},
 bstock:()=>{const wh=+$('#sw').value,q=+$('#sq').value||1;if(wh>0){B().stock.push({wh,q});save()}}};
 const share=async(name,text)=>{const f=new File(['\ufeff'+text],name,{type:'text/csv'});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){}return}const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;a.click()};
 const A={...BA,skip:()=>{skipped=true;ungate()},newp:()=>{const n=$('#np').value.trim();if(!n)return;P=newLocal('loc'+Date.now(),n);S('cur',P.id);load();tab='fiche'},
