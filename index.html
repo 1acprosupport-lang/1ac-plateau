@@ -220,6 +220,7 @@ const preset=c=>{const w=W('workflow').flatMap(d=>d.workflows||(d.sel?[d]:[])),q
 const D=()=>{if(!st.draft){const c=st.cam||'A',l=st.log.filter(x=>(x.cam||'A')===c).at(-1);st.draft={...preset(c),sc:'1',pl:'1',f:focals()[0]||'',t:'',nd:'',...l,clip:l?inc(l.clip):c+'001C001',cam:c,tags:[],note:'',ok:false};delete st.draft.id;st.draft.pr=nextPr(st.draft.sc,st.draft.pl)}
  st.draft.cam??=st.cam||'A';if(!st.edit){const p=preset(st.draft.cam);for(const k in p){const o=st.ov?.[st.draft.cam]?.[k];st.draft[k]=o&&o.base===p[k]?o.v:p[k]}}return st.draft};
 const swapCam=c=>{const d=D();if(st.edit){d.cam=c;return}(st.dr??={})[d.cam]=d;st.cam=c;st.draft=st.dr[c]||null;const n=D();n.sc=d.sc;n.pl=d.pl;n.pr=nextPr(n.sc,n.pl)};
+const gearList=()=>W('gear').flatMap(d=>d.lines?.length?d.lines.map(l=>({id:l.id,n:l.n,q:l.q,cat:l.fam,t:l.crit})):d.items||[]);
 const V={
 plus(){return`<div class="tiles">${[['conso','Batteries','refresh_cw'],['photos','Photos','camera'],['listes','Matériel','circle_check'],['fiche','Fiche caméra','camera']].map(([k,n,i])=>`<button data-a="tab" data-v="${k}">${icon(i==='camera'&&k==='fiche'?'folder':i,34)}${n}</button>`).join('')}</div>`},
 jour(){const days=W('planning')[0]?.days||[];if(!days.length)return P.local?'':'<p>Aucun planning. Crée-le dans 1AC PRO puis synchronise.</p>';
@@ -245,7 +246,7 @@ prises(){const d=D(),T=tags(),o={cam:1,f:1,t:1,nd:1,tags:1,note:1,...J('opts',{}
  +(o.cam?box('camera',E(`Réglages caméra ${d.cam}${cam()?' · '+cam()[1]:' · non renseignée dans le projet'}`),`<div class="grid">${SET.map(([k,n])=>i(k,n)).join('')}</div>`):'')+(optic?box('sliders_horizontal','Optique',`<div class="row">${i('serie','Série')}</div>`+optic):'')+box('package','Clip',`<div class="row">${i('clip','Numéro de clip')}</div>`)
  +`<p class="m" role="status">${E(F.done||'')}</p>`+list+(st.log.length?'<div class="row"><button data-a="csv">Exporter le rapport</button><button data-a="undo">Retirer la dernière</button></div>':'')
  +`<div class="dock"><button class="cer ${d.ok?'on':''}" data-a="cer">★ ${d.ok?'Cerclée':'Cercler'}</button><button class="y" data-a="take">${st.edit?'Enregistrer':'Valider prise '+E(d.pr)}</button>${st.edit?'<button data-a="cancel" aria-label="Annuler">✕</button>':''}</div>`},
-listes(){const g=W('gear').flatMap(d=>d.items||[]);let h=`<div class="row">${[['prep','Prépa'],['dep','Départ'],['ret','Retour']].map(([k,n])=>`<button class="${sub===k?'on':''}" data-a="sub" data-v="${k}">${n}</button>`).join('')}</div>`;
+listes(){const g=gearList();let h=`<div class="row">${[['prep','Prépa'],['dep','Départ'],['ret','Retour']].map(([k,n])=>`<button class="${sub===k?'on':''}" data-a="sub" data-v="${k}">${n}</button>`).join('')}</div>`;
  const keys=sub==='prep'?Object.entries(PREP_DATA).flatMap(([s,a])=>a.map((x,i)=>s+'-'+i)):g.map(x=>sub+x.id);
  h+=`<p class="big">${keys.filter(k=>st.chk[k]).length} / ${keys.length}</p>`;
  if(sub==='prep'){const base=W('checklist')[0]?.state||{};return h+Object.entries(PREP_DATA).map(([s,a])=>`<details open><summary>${E(s)}</summary>${a.map((x,i)=>{st.chk[s+'-'+i]??=!!base[s+'-'+i];return chk(s+'-'+i,x.t)}).join('')}</details>`).join('')}
@@ -294,7 +295,7 @@ const rest=(c,s)=>Math.max(0,s.left-(c.off?0:watts(c)/live(c).length*(Date.now()
 const settle=c=>{live(c).map(s=>[s,rest(c,s)]).forEach(([s,v])=>s.left=v);c.t=Date.now()};
 const mins=c=>live(c).length&&watts(c)?Math.round(live(c).reduce((a,s)=>a+rest(c,s),0)/watts(c)*60):null;
 const stock=()=>{const m=new Map();const add=(n,wh,q)=>m.set(n,{n,wh,q:(m.get(n)?.q||0)+q});
-W('gear').flatMap(d=>d.items||[]).forEach(x=>{const h=String(x.n).match(/(\d+)\s*Wh/i);if(h&&/batt/i.test(x.n))add(x.n,+h[1],+x.q||1)});B().stock.forEach(x=>add(x.wh+' Wh (ajoutée)',x.wh,x.q));return[...m.values()]};
+gearList().forEach(x=>{const h=String(x.n).match(/(\d+)\s*Wh/i);if(h&&/batt/i.test(x.n))add(x.n,+h[1],+x.q||1)});B().stock.forEach(x=>add(x.wh+' Wh (ajoutée)',x.wh,x.q));return[...m.values()]};
 const options=()=>{const k=stock(),o=(a,l)=>a.length?`<optgroup label="${l}">${a.map(x=>`<option value="${x.wh}|${E(x.n)}">${E(x.n)}${x.q?' (×'+x.q+')':''}</option>`).join('')}</optgroup>`:'';return o(k,'Stock du projet')+o(Object.values(BATTERIES_DB).map(x=>({n:x.name,wh:x.wh})),'Catalogue 1AC PRO')};
 let ac,sw;navigator.serviceWorker?.register('sw.js').then(r=>sw=r).catch(()=>{});
 const arm=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playback';ac??=new AudioContext();ac.resume();if(window.Notification?.permission==='default')Notification.requestPermission()}catch(e){}};
