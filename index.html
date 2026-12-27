@@ -218,7 +218,7 @@ const nextPr=(sc,pl)=>Math.max(0,...st.log.filter(x=>x.sc==sc&&x.pl==pl&&(x.cam|
 const SET=[['fps','Images/s','projectFps'],['sh','Obturation','shutterValue'],['ei','ISO / EI','EI'],['wb','Balance des blancs','wbKelvinTint'],['codec','Codec','codec'],['fmt','Format capteur','sensorFormat'],['gamma','Gamma / Log','gamma'],['lut','LUT','lutMonitoring']];
 const preset=c=>{const w=W('workflow').flatMap(d=>d.workflows||(d.sel?[d]:[])),q=(w['ABCD'.indexOf(c)]||w[0])?.sel||{};return{...Object.fromEntries(SET.map(([k,,f])=>[k,[].concat(q[f]??(k==='wb'?q.wbMode??'':'')).join(', ')])),serie:lenses()[0]?.series||''}};
 const D=()=>{if(!st.draft){const c=st.cam||'A',l=st.log.filter(x=>(x.cam||'A')===c).at(-1);st.draft={...preset(c),sc:'1',pl:'1',f:focals()[0]||'',t:'',nd:'',...l,clip:l?inc(l.clip):c+'001C001',cam:c,tags:[],note:'',ok:false};delete st.draft.id;st.draft.pr=nextPr(st.draft.sc,st.draft.pl)}
- st.draft.cam??=st.cam||'A';if(!st.edit){const p=preset(st.draft.cam);for(const k in p){const o=st.ov?.[st.draft.cam]?.[k];st.draft[k]=o&&o.base===p[k]?o.v:p[k]}}return st.draft};
+ st.draft.cam??=st.cam||'A';if(!st.edit){const fs=focals();if(fs.length&&!fs.some(x=>x==st.draft.f))st.draft.f=fs[0];const p=preset(st.draft.cam);for(const k in p){const o=st.ov?.[st.draft.cam]?.[k];st.draft[k]=o&&o.base===p[k]?o.v:p[k]}}return st.draft};
 const swapCam=c=>{const d=D();if(st.edit){d.cam=c;return}(st.dr??={})[d.cam]=d;st.cam=c;st.draft=st.dr[c]||null;const n=D();n.sc=d.sc;n.pl=d.pl;n.pr=nextPr(n.sc,n.pl)};
 const gearList=()=>W('gear').flatMap(d=>d.lines?.length?d.lines.map(l=>({id:l.id,n:l.n,q:l.q,cat:l.fam,t:l.crit,out:!!l.out,back:!!l.back})):d.items||[]);
 /* aligne le pointage du téléphone sur la liste du PC */
@@ -267,7 +267,7 @@ point(){const fs=focals(),tg=`<div class="row">${[['pdc','Point'],['opt','Optiqu
 fiche(){const c=cam(),co=P.combo||{},notes=W('notes')[0]||{},wf=W('workflow').flatMap(d=>d.workflows||(d.sel?[{name:'Workflow',sel:d.sel}]:[]));
  const fam=FAMILY_MENU[getMenuFamily(c)]?.[2]||{},row=(a,b,n)=>b?`<div class="c"><span><span class="m">${E(a)}</span><br>${E(b)}${n?`<br><span class="m">${E(n)}</span>`:''}</span></div>`:'';
  const sec=(t,h,o)=>h?`<details ${o?'open':''}><summary>${E(t)}</summary>${h}</details>`:'';
- return sec('Caméra',row('Corps',c&&c[0]+' '+c[1])+row('Capteur',c&&c[2]+' × '+c[3]+' mm · '+c[4])+row('Optiques',lenses().map(l=>l.series).join(', '))+row('Support',SUPPORT_L[co.support])+row('Mattebox',MBOX_L[co.mbox])+row('Point',FF_L[co.ff])+row('Monitoring',MON_L[co.mon])+row('HF',TX_L[co.tx]),1)
+ return sec('Caméra',row('Corps',c&&c[0]+' '+c[1])+row('Capteur',c&&c[2]+' × '+c[3]+' mm · '+c[4])+row('Optiques',lenses().map(l=>l.series).join(', '))+[['support','Support'],['mbox','Mattebox'],['ff','Commande de point'],['mon','Moniteur'],['tx','TX vidéo']].map(([k,n])=>row(n,co.labels?.[k]||co[k])).join(''),1)
  +wf.map(w=>sec('Réglages menu : '+w.name,WF_SECTIONS.flatMap(s=>s.f).map(f=>row(f.l,[].concat(w.sel?.[f.k]??'').join(', '),fam[f.k])).join(''))).join('')
  +sec('Notes',row('Principales',notes.main)+row('Attention',notes.focus)+row('Problèmes',notes.issues))
  +sec('Contacts',[...notes.contacts||[],...P.crew||[]].map(x=>`<div class="c"><span>${E(x.name)}<br><span class="m">${E(x.role)}</span></span>${x.phone?`<a class="b" href="tel:${E(x.phone)}">Appeler</a>`:''}</div>`).join(''))
@@ -307,7 +307,7 @@ const arm=()=>{try{if(navigator.audioSession)navigator.audioSession.type='playba
 const beep=()=>{navigator.vibrate?.([400,150,400,150,400]);if(!ac)return;for(const d of[0,.3,.6]){const o=ac.createOscillator();o.frequency.value=940;o.connect(ac.destination);o.start(ac.currentTime+d);o.stop(ac.currentTime+d+.18)}};
 const notify=t=>{if(window.Notification?.permission!=='granted')return;const o={body:'Prépare une batterie chargée.',requireInteraction:true,tag:t};try{sw?sw.showNotification(t,o):new Notification(t,o)}catch(e){}};
 const poles=()=>W('village')[0]?.poles||[];
-const unit=(k,label,base,max,extra)=>{const c=BC(k);if(c.base!==base){settle(c);c.base=base;if(k[0]==='v')c.w=null}return{k,label,c,max,...extra}};
+const unit=(k,label,base,max,extra)=>{const c=BC(k);if(c.base!==base){settle(c);c.base=base;c.w=null}return{k,label,c,max,...extra}};
 const groups=()=>{const b=B();return[...b.keys.map(k=>{const cam=k.length===1;return{id:k,name:cam?k:b.cams[k]?.name||'Poste',units:[unit(k,cam?'Caméra '+k:b.cams[k]?.name||'Poste',cam?setupW():'',2)]}}),
 ...poles().map(p=>({id:'v-'+p.id,name:p.name,village:true,mains:p.alims.filter(a=>a.src!=='batt'&&p.items.some(x=>x.a===a.id)),units:p.alims.filter(a=>a.src==='batt'&&p.items.some(x=>x.a===a.id)).map(a=>unit('v-'+p.id+'-'+a.id,p.name+' · '+a.n,poleW(p,a.id),2,{wh:a.wh}))}))]};
 const poleW=(p,id)=>Math.round(p.items.filter(x=>x.a===id).reduce((t,x)=>t+(+x.w||0)*(+x.q||0),0));
@@ -368,7 +368,7 @@ document.onchange=async e=>{const c=e.target.dataset.c;if(c==='cfg'){st.cfg[e.ta
 if(c==='photo'&&P&&e.target.files[0]){const im=await createImageBitmap(e.target.files[0]),k=Math.min(1,800/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*k;cv.height=im.height*k;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
 (st.ph??=[]).push({id:Date.now(),k:F.kind||'Point',n:prompt('Légende')||'',src:cv.toDataURL('image/jpeg',.6)});save();e.target.value='';tab='photos';render()}if(c==='cam'){let v=e.target.value;if(v==='+'){const n=e.target.options.length-1;F.nc=Math.min(4,n+1);v='ABCD'[F.nc-1]}swapCam(v);save();render()}if(c==='cc'){P.combo.camIdx=e.target.value===''?null:+e.target.value;saveLib();render()}if(c==='cl'){P.combo.lenses=e.target.value?[{series:e.target.value,focalIdx:''}]:[];saveLib();render()}if(c==='bw'){const x=BC(e.target.dataset.k);settle(x);x.w=e.target.value===''?null:+e.target.value;save();render()}if(c==='bsel'){BC(e.target.dataset.k).def=B().last=e.target.value;save()}if(c==='bwarn'){B().warn=+e.target.value||10;save()}if(c==='day'){day=+e.target.value;render()}if(c==='file'){try{const j=JSON.parse(await e.target.files[0].text()),p=j.project||j;if(!Array.isArray(p.widgets))throw 0;p.id??='p'+Date.now();keep([p]);P=lib.find(x=>x.id===p.id);S('cur',p.id);load();tab='jour'}catch(x){msg='Fichier .1acproj illisible.'}render()}};
 /* actualisation automatique, sans interrompre une saisie */
-const refresh=()=>{if(user&&navigator.onLine&&document.visibilityState==='visible'&&!/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&!$('#warn')&&!$('#pop'))sync()};
+const refresh=()=>{if(user&&navigator.onLine&&document.visibilityState==='visible'&&!document.activeElement.matches('textarea,input:not([type=checkbox]):not([type=range])')&&!$('#warn')&&!$('#pop'))sync()};
 setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);
 if(J('nuit'))document.body.classList.add('nuit');load();render();
 const wake=()=>navigator.wakeLock?.request('screen').catch(()=>{});wake();document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'&&wake());document.addEventListener('click',wake,{once:true});
